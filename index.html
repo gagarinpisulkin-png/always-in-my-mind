@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Always in my mind</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #030303; /* Глубокий черный */
+            overflow: hidden;
+            font-family: 'Montserrat', sans-serif;
+            touch-action: none; /* Чтобы не скроллилось на телефоне */
+        }
+
+        /* Мягкое пульсирующее свечение на фоне */
+        .bg-glow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 80vmin;
+            height: 80vmin;
+            background: radial-gradient(circle, rgba(255, 20, 147, 0.15) 0%, rgba(255, 105, 180, 0.05) 40%, rgba(0,0,0,0) 70%);
+            z-index: 1;
+            pointer-events: none;
+            animation: pulse-glow 3s infinite alternate ease-in-out;
+        }
+
+        /* Канвас для фона (звезды) */
+        #bgCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 0;
+        }
+
+        /* Канвас для сердца */
+        #heartCanvas {
+            position: relative;
+            z-index: 2;
+            display: block;
+        }
+
+        @keyframes pulse-glow {
+            0% { transform: translate(-50%, -50%) scale(0.9); opacity: 0.6; }
+            100% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+        }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400&family=Playfair+Display:ital@1&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <div class="bg-glow"></div>
+    <canvas id="bgCanvas"></canvas>
+    <canvas id="heartCanvas"></canvas>
+
+    <script>
+        // --- 1. НАСТРОЙКА ФОНОВЫХ ЗВЕЗД (КОСМИЧЕСКАЯ ПЫЛЬ) ---
+        const bgCanvas = document.getElementById('bgCanvas');
+        const bgCtx = bgCanvas.getContext('2d');
+        let bgParticles = [];
+
+        function initBg() {
+            bgCanvas.width = window.innerWidth;
+            bgCanvas.height = window.innerHeight;
+            bgParticles = [];
+            
+            // На телефон меньше звезд, чтобы не жрало батарею
+            const count = window.innerWidth < 768 ? 50 : 100;
+
+            for (let i = 0; i < count; i++) {
+                bgParticles.push({
+                    x: Math.random() * bgCanvas.width,
+                    y: Math.random() * bgCanvas.height,
+                    radius: Math.random() * 1.5 + 0.5,
+                    speedY: Math.random() * 0.3 + 0.1,
+                    speedX: (Math.random() - 0.5) * 0.2,
+                    alpha: Math.random() * 0.5 + 0.1,
+                    color: Math.random() > 0.5 ? '#ff69b4' : '#ffffff'
+                });
+            }
+        }
+
+        function animateBg() {
+            bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+            
+            bgParticles.forEach(p => {
+                p.y -= p.speedY;
+                p.x += p.speedX;
+
+                // Если улетела вверх, возвращаем вниз
+                if (p.y < 0) {
+                    p.y = bgCanvas.height;
+                    p.x = Math.random() * bgCanvas.width;
+                }
+
+                bgCtx.beginPath();
+                bgCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                bgCtx.fillStyle = p.color;
+                bgCtx.globalAlpha = p.alpha;
+                bgCtx.fill();
+            });
+            bgCtx.globalAlpha = 1.0; // Сброс прозрачности
+            requestAnimationFrame(animateBg);
+        }
+
+
+        // --- 2. НАСТРОЙКА СЕРДЦА ИЗ СЛОВ ---
+        const canvas = document.getElementById('heartCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let width, height;
+        let particles = [];
+        let time = 0;
+
+        const phrases = [
+            "always in mi mind", "love u", "toujours dans mon esprit", "je t'aime",
+            "sempre nella mia mente", "ti amo", "immer in meinem Kopf", "ich liebe dich",
+            "sempre na minha mente", "sempre no meu coração", "いつも心に", "愛してる",
+            "항상 내 마음에", "总是放在心上", "mindig a szívemben", "miluju tě"
+        ];
+
+        const config = {
+            // Делаем сердце плотнее (больше частиц на мобилке и на пк)
+            particleCount: window.innerWidth < 768 ? 600 : 1200, 
+            baseSize: window.innerWidth < 768 ? 10 : 12, // Размер шрифта
+            speed: 0.06,        // Скорость сбора
+            pulseSpeed: 0.04,   // Скорость пульсации
+        };
+
+        class Particle {
+            constructor() {
+                this.reset();
+                // Начальная позиция - разбросаны по экрану
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.alpha = 0; 
+                this.targetAlpha = Math.random() * 0.6 + 0.4; 
+                
+                // Чуть-чуть наклона для естественности, но не крутим всё сердце
+                this.rotation = (Math.random() - 0.5) * 0.3; 
+            }
+
+            reset() {
+                const t = Math.random() * Math.PI * 2;
+                // r отвечает за плотность (Math.sqrt дает равномерное заполнение)
+                const r = Math.sqrt(Math.random()); 
+                
+                // АДАПТИВНЫЙ РАЗМЕР: на телефоне уменьшаем масштаб, чтобы влезло в экран
+                const scale = Math.min(width, height) / (window.innerWidth < 768 ? 28 : 35);
+
+                const hx = 16 * Math.pow(Math.sin(t), 3);
+                const hy = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
+
+                this.targetX = hx * scale * r;
+                this.targetY = -hy * scale * r; 
+                
+                // Красивые оттенки розового
+                const colors = ['#ff1493', '#ff69b4', '#ffb6c1', '#ffc0cb', '#ff007f', '#ff85c0'];
+                this.color = colors[Math.floor(Math.random() * colors.length)];
+            }
+
+            update() {
+                if (this.alpha < this.targetAlpha) {
+                    this.alpha += 0.03;
+                }
+
+                // Пульсация (без вращения)
+                const pulse = 1 + Math.sin(time * config.pulseSpeed) * 0.06;
+                const finalX = this.targetX * pulse + width / 2;
+                const finalY = this.targetY * pulse + height / 2;
+
+                // Плавное притяжение к цели
+                this.x += (finalX - this.x) * config.speed;
+                this.y += (finalY - this.y) * config.speed;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation); // Легкий наклон самого слова
+                
+                ctx.font = `${config.baseSize}px 'Playfair Display', serif`;
+                ctx.fillStyle = this.color;
+                ctx.globalAlpha = this.alpha;
+                
+                // Неоновое свечение
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = this.color;
+
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                
+                ctx.fillText(this.text, 0, 0);
+                ctx.restore();
+            }
+        }
+
+        function init() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            particles = [];
+            for (let i = 0; i < config.particleCount; i++) {
+                particles.push(new Particle());
+            }
+        }
+
+        function animate() {
+            // Очищаем канвас (без шлейфа, чтобы сердце было четким)
+            ctx.clearRect(0, 0, width, height);
+            
+            time++;
+            
+            // Сортируем, чтобы прозрачные были сзади
+            particles.sort((a, b) => a.alpha - b.alpha);
+
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        // Обработка ресайза (поворота телефона)
+        window.addEventListener('resize', () => {
+            initBg();
+            init();
+        });
+
+        // Запуск
+        initBg();
+        animateBg();
+        init();
+        animate();
+    </script>
+</body>
+</html>
